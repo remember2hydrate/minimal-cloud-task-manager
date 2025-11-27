@@ -1,0 +1,65 @@
+version: '3.8'
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      SA_PASSWORD: "P@ssw0rd123!"
+      ACCEPT_EULA: "Y"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test: /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P "P@ssw0rd123!" -Q "SELECT 1" || exit 1
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    networks:
+      - task-manager
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__DefaultConnection: "Server=sqlserver;Database=TaskManagerDb;User Id=sa;Password=P@ssw0rd123!;TrustServerCertificate=true;"
+      ASPNETCORE_ENVIRONMENT: "Development"
+      JwtSettings__SecretKey: "your-secret-key-change-in-production-very-long-key-1234567890abcdef"
+    ports:
+      - "5000:5000"
+    healthcheck:
+      test: curl -f http://localhost:5000/healthz || exit 1
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    networks:
+      - task-manager
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    depends_on:
+      - api
+    environment:
+      VITE_API_URL: "http://api:5000/api"
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: wget --quiet --tries=1 --spider http://localhost:3000 || exit 1
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    networks:
+      - task-manager
+
+volumes:
+  sqlserver_data:
+
+networks:
+  task-manager:
+    driver: bridge

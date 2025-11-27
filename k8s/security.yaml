@@ -1,0 +1,51 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: task-manager-netpol
+  namespace: task-manager
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: task-manager
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: task-manager
+  - to:
+    - namespaceSelector: {}
+    ports:
+    - protocol: TCP
+      port: 53
+    - protocol: UDP
+      port: 53
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api-pdb
+  namespace: task-manager
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: api
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: frontend-pdb
+  namespace: task-manager
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: frontend
